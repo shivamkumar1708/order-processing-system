@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+
+  mysql:
+    image: mysql:8
+    container_name: order-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: iltwat
+      MYSQL_DATABASE: order_system
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-piltwat" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: order-redis
+    ports:
+      - "6379:6379"
+
+  app:
+    build: .
+    container_name: order-app
+    depends_on:
+       mysql:
+          condition: service_healthy
+       redis:
+         condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/order_system
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: iltwat
+      SPRING_REDIS_HOST: redis
+
+  prometheus:
+    image: prom/prometheus
+    container_name: order-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+
+  grafana:
+    container_name: order-grafana
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
